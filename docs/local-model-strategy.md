@@ -1,14 +1,25 @@
 # Local Model Strategy
 
-## Deployment direction agreed on 2026-10-18
+## Qualification plan
 
-The planned primary host is Ubuntu with two RTX 2060 Supers (8 GB each). The main Windows machine's GTX 1070 is another potential inference target; configured external providers may handle work when local capacity or capability is insufficient. Share model endpoints across logical agents and qualify model/context limits on each actual target before routing to it. Host availability, measured resource limits, task requirements, and queue load inform allocation; a conversation-first policy is not required. This multi-host routing remains planned.
+The [deployment decision](jarvin-2.md#deployment-and-upgrades) prioritizes ADAM-GPU while preserving a usable ADAM-PC configuration. These are experiments. The recommendations and historical smoke numbers below apply to the existing Windows implementation only.
 
-GroundControl owns the visual project workspace, cross-project knowledge, and task/run records. Jarvin retains assistant behavior and conversation/profile memory, consuming relevant project context from its authoritative sources. See [the integration boundary](architecture.md#groundcontrol-integration-direction).
+| Workload | First comparison | Decide using |
+| --- | --- | --- |
+| Voice Fast | Existing Qwen2.5 3B against a small candidate such as [Qwen3.5 2B](https://ollama.com/library/qwen3.5:2b), with short context and answers | Time to first speech, correction rate and correct actions |
+| Chat Balanced | Keep the current 3B baseline and compare [Qwen3.5 4B](https://ollama.com/library/qwen3.5:4b) and the existing 7B option where they fit | Conversation quality, context use and latency under load |
+| Agent Strong | Compare qualified local models on actual multi-step tasks. Explore the 8–14B range on the dual-card host only if it fits. Consider a separately configured external option under explicit policy. | Completed and verified tasks, resource use, queue time, privacy and cost |
+| Speech | Compare current Whisper with CPU INT8 [faster-whisper](https://github.com/SYSTRAN/faster-whisper) and evaluate speech synthesis independently | Transcription accuracy, available VRAM, CPU contention, first audio and interruption |
+
+Compare embedded llama.cpp, Ollama and [llama-server](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md). The current Ollama adapter requests a complete text response. Evaluate adding [structured output](https://docs.ollama.com/capabilities/structured-outputs) and [streaming](https://docs.ollama.com/api/streaming). Test the original hardware and runtime combination before replacing compatibility pins. Confirm model format, template, driver and backend support on each target.
+
+On ADAM-GPU, compare [splitting model layers](https://github.com/ggml-org/llama.cpp/blob/master/docs/multi-gpu.md) with separate models or queued jobs. Account for weights, context cache, speech, temporary allocations and competing workloads per device. Capture results using the [same evaluation set](roadmap.md#evaluation). Repeat qualification when moving to one or two RTX 3090s. Neither a larger model nor a link between cards guarantees a better user experience.
+
+Share model endpoints across logical roles. Select a qualified endpoint using context fit, measured capacity, task requirements, availability and queue load. Multi-host routing remains planned.
 
 ## Existing Windows baseline
 
-The model recommendations and smoke measurements below describe the existing Windows baseline, not qualification of the planned Ubuntu host:
+The following setup and measurements describe ADAM-PC.
 
 - Windows
 - NVIDIA GTX 1070 with 8 GB VRAM
@@ -22,7 +33,7 @@ These versions are compatibility choices, not neglected upgrades. Python 3.11 re
 
 ## Deployment Implication
 
-Jarvin's coordination host serves thin clients over VPN. Select models for the configured inference host rather than the client device; the proposed additional host/provider targets do not require model weights on every client.
+Choose models for the configured inference target. A remote phone or other thin client can supply audio and display results without running the model.
 
 That means:
 
@@ -40,8 +51,7 @@ An Ollama-style headless service becomes interesting when:
 - you want a stable HTTP boundary between UI clients and inference
 - you want Jarvin to keep full UX control while the host runs model inference in a separate process
 
-The key point is that Ollama should be treated as an optional engine, not as the product surface.
-Jarvin remains the assistant entry point. GroundControl is the separate visual workspace and owner of project context and task history; both can use the same configured inference capacity.
+Ollama is an optional engine. Jarvin retains its assistant UI and orchestration. GroundControl can share qualified inference capacity and display workspace task history. See the [integration direction](architecture.md#groundcontrol-integration-direction).
 
 ## What This Hardware Is Good At
 
@@ -143,109 +153,10 @@ A lightweight local smoke run on this machine gave this rough shape:
 
 Treat these as directional, not as a formal benchmark. The main point is that the 3B class feels much better for interactive use on this hardware than the 7B class.
 
-## Code Optimizations That Matter Most
+## Optimization checks for the prototype
 
-### 1. Add Mode-Based Presets
-
-The repo should stop treating "voice chat" and "agent work" as the same runtime profile.
-
-Near-term target:
-
-- `voice_fast`: smaller model, short replies, lower `max_tokens`, optional TTS
-- `chat_balanced`: slightly richer context and longer replies
-- `agent_strong`: longer outputs, stronger model, explicit tool mode
-
-### 2. Keep Chat Template Handling Correct
-
-Wrong chat formatting quietly hurts response quality more than many people expect.
-
-Near-term target:
-
-- map each local model family to the right chat template
-- avoid benchmarking models with the wrong prompt format and then concluding the model is bad
-
-### 3. Keep The ASR Hot Path In Memory
-
-The listener path now transcribes in-memory PCM directly instead of depending on a temporary WAV round-trip.
-
-Next target:
-
-- keep file writes optional for debugging or playback instead of mandatory
-- measure whether disabling utterance WAV capture by default improves perceived latency further
-
-Why it matters:
-
-- less per-turn I/O
-- lower latency
-- simpler hot path
-
-### 4. Move TTS Off The Critical Path
-
-Right now reply synthesis is part of the same serial turn pipeline.
-
-Near-term target:
-
-- publish the text reply first
-- synthesize speech in the background
-- let the UI play audio when ready
-
-Why it matters:
-
-- typed users get faster perceived responses
-- spoken-output users still get audio, just without delaying the whole turn
-
-### 5. Tune Whisper For Responsiveness
-
-Whisper accuracy is important, but voice UX breaks first on latency.
-
-Near-term target:
-
-- use a smaller Whisper model in fast voice mode if needed
-- keep Whisper cached and warm
-- validate whether `small` is worth its latency versus `base` for everyday speech
-
-### 6. Keep Context Short And Intentional
-
-The current context assembly is simple, which is fine, but it should stay compact on this hardware.
-
-Near-term target:
-
-- keep only the most relevant recent turns
-- add summary memory later instead of always sending more raw history
-- use longer context only in typing or agent mode
-
-### 7. Stream More Of The User Experience
-
-Even before true token streaming, the app can feel faster by publishing stage progress clearly.
-
-Near-term target:
-
-- show listening
-- show transcribing
-- show thinking
-- show speaking
-
-Perceived speed matters almost as much as raw speed in a voice assistant.
-
-### 8. Prepare For A Host-Served Backend
-
-If Jarvin becomes a privately hosted service for multiple devices, the inference layer should be easy to move behind a stable API boundary.
-
-Near-term target:
-
-- keep an embedded local runtime for simple single-machine use
-- add a backend abstraction so Jarvin can also talk to a local host service such as Ollama or `llama-server`
-
-Why it matters:
-
-- easier multi-device access
-- cleaner separation between UI clients and inference runtime
-- simpler path to future hardware upgrades on the host only
-
-## Recommended Near-Term Build Order
-
-1. Add explicit mode presets for voice, chat, and agent behavior.
-2. Make `qwen2.5-3b-instruct` a first-class selectable option in the UI / config flow.
-3. Remove the ASR disk round trip from the hot path.
-4. Make TTS asynchronous relative to text reply publication.
-5. Re-benchmark the user experience after those changes before reaching for a bigger model.
+- The [mode presets](../backend/ai_engine.py) already change instructions, output limits and history length. The [router](../backend/llm/runtime_router.py) still selects a global backend. Measure the effect of per-mode model selection separately.
+- Preserve correct chat templates for each model and bound retrieved history. Check instruction following as well as throughput.
+- The [listener pipeline](../backend/core/pipeline.py) can transcribe in-memory PCM, then writes a WAV for playback. Measure the benefit of optional recording and sensible expiration. Compare warm Whisper `base` and `small` on the same audio.
+- The [chat endpoint](../backend/api/routes/chat.py) waits for optional speech synthesis. Publish text first, surface listening, transcription, thinking and speaking progress, and measure first audio and cancellation independently.
+- Keep the embedded runtime available while evaluating an independent inference process. Use the [roadmap](roadmap.md#delivery-plan) for implementation order.

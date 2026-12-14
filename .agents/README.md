@@ -2,25 +2,26 @@
 
 Start here before making changes in this repo.
 
+For redevelopment, read the [Jarvin 2.0 decisions](../docs/jarvin-2.md) and the [current roadmap step](../docs/roadmap.md#start-here). Keep deployment targets separate from verified runtime behavior. Update the roadmap when a step passes its checks or a decision changes.
+
 ## Working Assumptions
 
 - Jarvin is Windows-first today.
 - The canonical environment is the repo-local `.venv`.
 - `python server.py` is the friendly command, but the repo still expects packages to be installed into `.venv`.
 - Normal operation should remain local-first and offline-first.
-- The long-term deployment target is one trusted host machine with remote personal devices connecting privately over VPN.
-- The planned coordination host is Ubuntu with two RTX 2060 Supers; qualified inference targets may also include the main Windows machine's GTX 1070 and configured external providers. Resource routing and GroundControl execution are not implemented yet.
-- GroundControl owns cross-project context and task/run records; repository docs remain authoritative for project instructions. Jarvin retains assistant behavior and conversation/profile memory. Read the GroundControl integration direction in `docs/architecture.md` before changing these boundaries.
+- ADAM-GPU is the intended primary service host. Adam develops on ADAM-PC. Keep a single authoritative store and a usable local path when the other machine is unavailable.
+- Keep clients on a private network or VPN. Qualify providers before dispatch. GroundControl owns the project workspace and Jarvin owns accepted assistant runs. See the [integration direction](../docs/architecture.md#groundcontrol-integration-direction).
 - User data in `data/` is real local state; treat schema and persistence changes carefully.
 
 ## Mental Model
 
-The core product loop is:
+Native typed chat and reviewed phone transcripts go through `/chat` and its tool router. The current host listener has a separate path.
 
 1. background listener captures an utterance
 2. VAD decides utterance boundaries
 3. Whisper transcribes audio
-4. local llama.cpp runtime generates a reply
+4. the selected local backend generates a reply without the native chat tool router
 5. the reply is persisted and optionally synthesized to speech
 6. live state is pushed to the UI / API
 
@@ -36,7 +37,8 @@ If a change affects one part of that loop, trace both the upstream input and dow
 - [`backend/asr/whisper.py`](../backend/asr/whisper.py): Whisper runtime/device behavior
 - [`backend/llm/runtime_llama_cpp.py`](../backend/llm/runtime_llama_cpp.py): local LLM loading and GPU behavior
 - [`memory/conversation.py`](../memory/conversation.py): SQLite state, migrations, active conversation model
-- [`clients/jarvin-ui/src/App.tsx`](../clients/jarvin-ui/src/App.tsx): shared React client composition
+- [`backend/api/routes/chat.py`](../backend/api/routes/chat.py): native typed chat and reviewed phone transcripts
+- [`clients/jarvin-ui/src/App.tsx`](../clients/jarvin-ui/src/App.tsx): shared React client for browser, desktop and Android
 
 ## Repo-Specific Invariants
 

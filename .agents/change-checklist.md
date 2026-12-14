@@ -8,6 +8,12 @@ Use this as a lightweight close-out checklist after edits.
 - Check `git status --short` before and after edits.
 - Prefer targeted verification over no verification.
 
+## If You Advanced Jarvin 2.0
+
+- Check the relevant [design decisions](../docs/jarvin-2.md) and [roadmap acceptance checks](../docs/roadmap.md#delivery-plan). Record what was verified, what remains untested and the next step. Distinguish simulated results from live model and device measurements.
+- For a change in direction, record the date, rationale and evidence in the design document. Keep the current architecture, model guide and runbook accurate for the behavior that actually ships.
+- For documentation-only changes, check relative links, heading anchors and the diff for unintended changes.
+
 ## If You Touched Startup Or Environment
 
 - Run:
@@ -74,4 +80,4 @@ Stop it after confirming startup if you do not need a full manual session.
 .\.venv\Scripts\python -m pytest tests\backend\api\test_health_status.py tests\backend\middleware\test_graceful_cancel.py -q
 ```
 
-- Then do a quick manual pass in the browser if the change is visible in `/ui`.
+- Then do a quick manual pass in the browser if the change is visible in `/app/`.

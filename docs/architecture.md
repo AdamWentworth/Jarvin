@@ -1,5 +1,7 @@
 # Jarvin Architecture
 
+This guide describes the Windows-first prototype and its integration contracts. For the proposed shared conversation engine, primary ADAM-GPU deployment and migration boundaries, see [Jarvin 2.0 design decisions](jarvin-2.md). Track implementation in the [roadmap](roadmap.md).
+
 ## Purpose
 
 Jarvin is a private, host-run personal assistant.
@@ -19,7 +21,7 @@ Other devices act as clients over local network or WireGuard.
 
 Agreed with Adam on 2026-10-18. The existing runtime remains Windows-first; the intended primary host is now Ubuntu with two RTX 2060 Supers, each with 8 GB VRAM. The main Windows machine's GTX 1070 is a possible additional inference target. Multi-host allocation and GroundControl dispatch are planned, not current runtime capabilities.
 
-GroundControl is a separate full-screen workspace for projects, machines, knowledge, and work history. It should first show which item needs Adam's eyes. Repository documentation remains authoritative for each project's instructions and build/test procedures. GroundControl owns cross-project context, handoffs, decisions, tasks, run events, and artifacts; Jarvin owns assistant behavior and conversation/profile memory. Haven remains authoritative for its observations and action boundaries.
+GroundControl is a separate full-screen workspace for projects, machines, knowledge, and work history. It should first show which item needs Adam's eyes. Repository documentation remains authoritative for each project's instructions and build/test procedures. GroundControl owns workspace context, handoffs, decisions and its view of tasks, run events and artifacts. Jarvin owns assistant behavior, conversation and profile memory, and the authoritative record of work it accepts. Haven remains authoritative for its observations and action boundaries.
 
 Jarvin should retrieve relevant GroundControl context and route work through configured providers/runners. Logical agents share model endpoints instead of loading a copy for each role. Select a qualified resource by task capability, model/context fit, measured memory limits, availability, and queue load. A busy or unsuitable local target can queue work or suggest a configured external provider. Prompt classification, potentially through Jev, is separate from checking actual capacity and dispatching work. There is no fixed conversation-first scheduling requirement, and no classifier/provider framework has been selected.
 

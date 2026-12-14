@@ -73,11 +73,13 @@ Success looks like:
 
 ## Deployment Direction
 
+The [Jarvin 2.0 design](jarvin-2.md) targets ADAM-GPU as the primary private host. ADAM-PC remains the development workstation and an independent lower-capacity option. The [roadmap](roadmap.md) tracks verification of the new deployment.
+
 The intended long-term deployment shape is:
 
 - one private coordination host runs the Jarvin backend and assistant data, planned to move to Ubuntu with two RTX 2060 Supers (8 GB each)
 - configured inference targets can include that host, the main Windows machine's GTX 1070, and external providers; allocation follows measured capability and availability
-- GroundControl provides the visual project workspace and owns cross-project context and task/run history, while Jarvin retains conversation/profile memory and assistant behavior
+- GroundControl can provide the visual project workspace and its view of task history, while Jarvin owns its conversations, accepted runs and assistant behavior
 - other personal devices access Jarvin remotely over a private VPN
 - a phone should be able to serve as a full remote voice client with mic input and spoken output
 - client hardware should matter very little because inference stays on the host

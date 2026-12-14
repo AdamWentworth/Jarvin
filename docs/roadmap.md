@@ -1,21 +1,55 @@
-# Jarvin Roadmap
+# Jarvin roadmap
 
-## Current Direction
+## Start here
 
-Jarvin is a private, host-run personal AI assistant.
+**2026-12-14 · Phase 0 complete. Phase 1 research is next.** The [2.0 design decisions](jarvin-2.md) set the direction. The [Phase 0 assessment](phase-0-assessment.md) records 66 repeatable scenarios, 12 known failures and the limits of the measurements. The Windows prototype remains the working baseline.
 
-The intended shape is:
+**Next task — plan the first controlled model comparison.** Use the [qualification plan](local-model-strategy.md#qualification-plan) and [evaluation criteria](#evaluation). Select representative prompts from the assessment, define acceptable latency and quality, and keep generated proposals isolated from personal data and live actions. Record host availability and obtain explicit inference authorization before running models. A busy ADAM-GPU can defer a run.
 
-- one private coordination host, planned to move to Ubuntu with two RTX 2060 Supers; the existing implementation remains Windows-first
-- qualified inference targets on that host, the main Windows machine's GTX 1070, or configured external providers, chosen by capability and available capacity
-- desktop and phone clients connecting to that host over local network or WireGuard
-- voice, tools, memory, and integrations layered on top of a local-first core
+**Reliability blockers.** Two incorrect route proposals, an ambiguous time and a replayed command committed unintended or duplicate reminders. Fix these before expanding autonomy. Keep the [shared reminder checks](../tests/assessment/test_turns.py) and [single persistence owner](../.agents/README.md#repo-specific-invariants) through the migration. Use the [failure inventory](phase-0-assessment.md#known-failures-and-acceptance-criteria) to verify each fix.
 
-The goal is not to train a brand-new foundation model. The goal is to build a strong assistant system around good local models, reliable tool use, useful memory, and polished clients.
+## Delivery plan
 
-The current product posture is a research prototype. Reliability work takes priority over expanding autonomous scope while the host is limited to small local models.
+Complete a phase when its checks have evidence. Keep each change reversible and preserve the existing client and data contracts during migration. For side effects, compare proposed actions without executing both paths. Prioritize fixes for unsafe behavior whenever discovered.
 
-GroundControl is a separate visual workspace that owns cross-project context and task/run records. Jarvin retains assistant behavior and conversation/profile memory; repository docs remain authoritative for project instructions, and Haven owns its observations. Multi-host allocation and these integrations are planned. See [the integration boundary](architecture.md#groundcontrol-integration-direction).
+| Phase | Work | Evidence to advance |
+| --- | --- | --- |
+| 0 · Assessment | Inventory existing behavior and unfinished integration work. Expand the first regression cases into the evaluation set below. | [Complete](phase-0-assessment.md). The baseline distinguishes known failures, simulated checks and unmeasured hardware. |
+| 1 · Research | Compare [models, runtimes, speech and placement](local-model-strategy.md#qualification-plan) on available hardware. Evaluate whether an agent framework solves an observed problem. | Record comparable results and limits for each chosen profile. Explain exclusions and retain the known working fallback. |
+| 2 · Architecture | Specify request identity, permission checks, provider and executor interfaces, cancellation, events, migrations and rollback. | Trace a reminder and a background job through success, failure, retry and recovery. Identify the owner of each write. |
+| 3 · Foundation | Add shared conversation handling and resource selection behind existing interfaces. Start with typed chat, then reviewed voice. | One trace follows a turn across clients. An unavailable or busy provider yields a visible outcome. The old path can be restored safely. |
+| 4 · Reliability | Validate structured proposals, approvals and receipts. Start with calendar and reminders. Protect sessions and devices before expanding remote access. | The first regression cases pass. Invalid proposals, retries and revoked sessions produce zero unauthorized or duplicate writes. |
+| 5 · Voice | Stream progress, text and speech. Support interruption, corrections and switching client or modality. | Measure end-of-speech to first audible reply and time to stop playback. Interrupting speech preserves already accepted work. |
+| 6 · Memory | Add source-aware retrieval, preferences and correction controls. | Retrieve a relevant fact within a context budget. Correct or delete it and verify that derived indexes and later answers reflect the change. |
+| 7 · Agency | Introduce durable jobs, scheduled briefs, useful notifications and scoped recurring permissions. | Chat stays usable during a job. Reconnect, restart, cancellation and lost approvals cannot replay side effects. Quiet hours and deduplication work. |
+| 8 · Integrations | Qualify optional GroundControl and Haven adapters independently. Start with repository maintenance for GroundControl. | Standalone startup and operation pass with both peers absent. A lost response or reconnect cannot dispatch a second job. |
+| 9 · Operations | Reproduce setup, configuration, diagnostics, backups and upgrades. Refine specific client interactions where needed. | Restore representative data to a clean host, pair and revoke a client, verify voice and perform an upgrade and rollback. |
+
+## Evaluation
+
+Build toward **50–100 representative interactions** using synthetic or approved fixtures. Include casual conversation, corrections, noisy speech, calendar changes, reminder follow-ups, refusals, approvals, research, multi-step tasks and offline operation. Repeat critical cases with low VRAM, queued work and interrupted connections.
+
+- **Correctness** — record intended and actual tool, arguments, committed state, receipt, clarifications, missed requests and unsupported success claims. Treat unintended or duplicate writes as blockers.
+- **Responsiveness** — measure routing calls, transcription, time to first text and audio, completion, interruption and background queue delay. Report median and tail latency with sample counts, separating cold and warm runs.
+- **Capacity** — capture host, OS, driver, runtime, model, quantization, context, concurrent work, per-device peak VRAM, RAM and failures. Track any external cost and data sent.
+- **Comparison** — use the same cases, revision and workload when comparing candidates. Record a baseline and agree on acceptable latency and quality before promoting a default. Mock tests validate control flow. Hardware results require actual measurements.
+
+## Maintenance alongside redevelopment
+
+- Prioritize authentication on native chat, approvals, control and audio routes. Review the all-interface bind, restrict audio access, make recording retention intentional and expire temporary files. Do not delete existing personal audio as part of a migration without consent.
+- Keep conversation-only access separate from repository execution. Resolve the intended default branch and publication policy per repository.
+- Add Windows and locked Tauri checks alongside Python and frontend CI. Keep setup instructions, dependency pins and runtime checks consistent.
+- For the first shared repository workflow, inspect alerts and update requests, prepare a supported fix in isolation, verify the diff and tests, publish only as authorized, then verify CI for the exact commit and recheck the alert. Surface unresolved failures or decisions to Adam. Merge, release and deployment follow each repository's policy.
+
+## Progress record
+
+Update this table when evidence changes the current step. Keep **Start here** current. Record design changes in the [decision document](jarvin-2.md) and link to reproducible checks or sanitized measurements.
+
+| Date | Evidence | Next step |
+| --- | --- | --- |
+| 2026-12-13 | Manual maintenance example — [Dependabot #71](https://github.com/AdamWentworth/Jarvin/security/dependabot/71) closed after [the cookie 0.18.3 patch](https://github.com/AdamWentworth/Jarvin/commit/33223ed64b0da46bc45db6afe0d34df3e880eb79) and [CI](https://github.com/AdamWentworth/Jarvin/actions/runs/49226499556) passed. | Use the evidence sequence as a future workflow example. Publication permission was specific to that fix. |
+| 2026-12-13 | Initial simulations showed different reminder outcomes for host speech and chat. [Deployment direction](jarvin-2.md#deployment-and-upgrades) recorded. | Build repeatable regression cases and expand the baseline. |
+| 2026-12-14 | [Phase 0](phase-0-assessment.md) completed locally. All 66 scenario traces matched across two runs in different file orders. The clean checkpoint yielded 313 passes and 12 known failures. | Begin Phase 1 with a controlled comparison plan. Keep the write failures visible until fixed. |
 
 ## What Exists Today
 
@@ -57,132 +91,14 @@ GroundControl is a separate visual workspace that owns cross-project context and
 
 ## What Is Still Missing Or Thin
 
-- real authentication and session guardrails for remote clients
-- broader and more polished remote-client auth/session management
+- authentication, revocation and session guardrails for native remote clients
 - proactive scheduled notification delivery beyond local synced reminders
 - stronger long-term memory and preference storage
 - richer background jobs and watch-style agents
-- richer integrations such as email, messaging, and home/device control
-- deeper action tracing, diff review, and rollback support
+- deeper action tracing, diff review and rollback support
 - more polished streaming and interruption behavior
 - stronger TTS quality and voice options
 
-## Phase Status
+## Later possibilities
 
-### Phase 1: Core Local Assistant
-
-Status: largely done
-
-- local LLM runtime
-- typed chat
-- conversation persistence
-- basic profile context
-- reminders, routines, and briefs
-
-### Phase 2: Tooling And Planner Layer
-
-Status: in progress, but already useful
-
-- safe host-side tool layer exists
-- natural-language planners now cover core domains
-- follow-up routing has started to reduce brittle phrasing
-- approval cards and host action audit logs exist
-- first task-scoped execution flow exists
-
-Still needed:
-
-- richer task scopes, rollback/diff previews, and longer-running job controls
-- broader host capabilities behind the approval model
-- device identity and revocation for trusted clients
-
-### Phase 3: Remote Clients And Mobile Voice
-
-Status: in progress, working for real use
-
-- shared React client
-- Tauri desktop shell
-- host-served `/app/` shell
-- Tauri Android shell
-- remote mic upload and phone speaker playback
-- voice transcript confidence checks for both remote and host microphones
-- mobile system notifications for synced reminders
-
-Still needed:
-
-- richer notification scheduling and background sync
-- smoother reconnect and session UX
-- more polished interruption and streaming audio behavior
-
-### Phase 4: Reliability, Guardrails, And Operations
-
-Status: current major focus
-
-- fail-closed routing for managed requests that cannot be verified
-- regression cases based on observed calendar/reminder failures
-- visible client receipts when no action was performed
-- lightweight remote auth
-- device/session trust management
-- clearer host health and background task monitoring
-- rollback and stronger audit review for agent tasks
-
-### Phase 5: Proactive Assistant Behavior
-
-Status: next major product leap
-
-- scheduled morning brief delivery
-- richer due reminder notifications
-- host health alerts
-- assistant-initiated nudges instead of request-only behavior
-
-### Phase 6: Memory And Personalization
-
-Status: early groundwork only
-
-- durable preferences
-- pinned facts
-- project-aware memory
-- better summaries instead of raw turn reliance
-- user-specific style and routine adaptation
-
-### Phase 7: Richer Integrations And Background Agents
-
-Status: later
-
-- email
-- messaging
-- downloads and system tasks
-- background research or repo-watch agents
-- device / smart-home style integrations
-
-### Phase 8: Quality Upgrades
-
-Status: later
-
-- stronger models as hardware improves
-- better TTS engines
-- better streaming and interruption
-- smarter per-mode routing and benchmarking
-
-## Best Next Slices
-
-If we are choosing what to build next, the highest-value slices are:
-
-1. Measured tool-routing reliability and regression coverage before expanding autonomous scope.
-2. First GroundControl workflow: repository dependency maintenance through supported fixes, local checks, a pushed maintenance branch, and CI for that exact commit, with failures/decisions needing Adam surfaced as attention.
-3. Durable task/run records, relevant context retrieval, and provider/runner boundaries for that workflow.
-4. Host/model qualification and resource allocation using actual capabilities, limits, and availability; no fixed conversation-first priority is required.
-5. Lightweight auth for remote clients and explicit action boundaries.
-6. Phone notifications and scheduled briefs, richer memory/preferences, and broader background jobs as subsequent slices.
-
-## Decision Rule
-
-When choosing between features, prefer the work that makes Jarvin feel more like an actual assistant instead of a collection of commands.
-
-That usually means:
-
-- deterministic validation and explicit failure boundaries before broader autonomy
-- planner + tool improvements over more regex
-- client reliability over one-off UI polish
-- proactive delivery over another passive endpoint
-- safe orchestration over raw power
-- host/client architecture over device-specific hacks
+Broader integrations such as email, messaging, downloads and smart-home control remain candidates after reliability and permissions are established.

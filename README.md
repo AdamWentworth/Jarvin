@@ -251,6 +251,7 @@ Jarvin/
 
 ## 📚 Documentation
 
+- [Jarvin 2.0 design decisions](docs/jarvin-2.md)
 - [Product Vision](docs/product-vision.md)
 - [Architecture](docs/architecture.md)
 - [Local Model Strategy](docs/local-model-strategy.md)
@@ -260,7 +261,7 @@ Jarvin/
 
 ## 🛣️ Current Direction
 
-Jarvin is an active research prototype. The next meaningful work is focused on measured tool reliability, stronger remote authentication, durable preference memory, background jobs, and smoother mobile voice behavior—not pretending a small local model is a dependable autonomous agent or training a new foundation model.
+Jarvin is a research prototype. The [2.0 design](docs/jarvin-2.md) keeps the existing clients and rebuilds the assistant core in stages. ADAM-GPU is the intended primary service host. The setup above describes the current Windows implementation. Start with the [roadmap and first evaluation](docs/roadmap.md#start-here).
 
 ## License
 
